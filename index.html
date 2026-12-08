@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ohm törvénye – Interaktív számolási gyakorló</title>
+  <link rel="icon" href="data:," />
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <style>
+    :root {
+      --primary: #1e40af;
+      --primary-light: #eff6ff;
+      --accent: #cc0000;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --error: #b91c1c;
+      --error-bg: #fee2e2;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #1e293b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 0;
+      line-height: 1.6;
+    }
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      gap: 10px;
+    }
+    .sticky-header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      background: rgba(255,255,255,0.15);
+      padding: 6px 14px;
+      border-radius: 6px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 28px auto 60px;
+      padding: 0 15px;
+    }
+    .task-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 26px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--primary-light);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+      gap: 10px;
+    }
+    .task-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 0;
+    }
+    .task-points {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+    }
+    .question-box {
+      background: #f1f5f9;
+      border-left: 4px solid var(--primary);
+      padding: 16px 18px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      font-size: 1.05rem;
+    }
+    .given-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .given-pill {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 700;
+      color: #0f172a;
+      font-size: 1rem;
+    }
+    .given-pill.target {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .form-row {
+      margin-bottom: 16px;
+    }
+    .form-row label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    select, input[type="text"] {
+      width: 100%;
+      max-width: 340px;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      font-weight: 600;
+      background: #fff;
+    }
+    select:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .input-unit-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .unit-badge {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+    }
+    .btn-row {
+      margin-top: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .btn {
+      padding: 11px 20px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.96rem;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-check { background: var(--primary); color: #fff; }
+    .btn-next { background: #0284c7; color: #fff; display: none; }
+    .btn-submit { background: #15803d; color: #fff; }
+    .feedback-box {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      display: none;
+    }
+    .feedback-box.ok {
+      background: var(--success-bg);
+      border: 1px solid var(--success);
+      color: var(--success);
+    }
+    .feedback-box.err {
+      background: var(--error-bg);
+      border: 1px solid var(--error);
+      color: var(--error);
+    }
+    .submit-panel {
+      background: #fff;
+      border: 2px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="sticky-header">
+    <h1>Ohm törvénye – Számolási gyakorló</h1>
+    <div class="status-bar">
+      <span>Tanuló: <strong id="hdr-student">—</strong></span>
+      <span>Megoldva: <strong id="hdr-solved">0 db</strong></span>
+      <span>Pontszám: <strong id="hdr-score">0 pont</strong></span>
+    </div>
+  </div>
+
+  <div class="container" id="main-container">
+    <div class="task-card" id="quiz-card">
+      <div class="task-header">
+        <h2 class="task-title" id="q-title">1. feladat</h2>
+        <span class="task-points">1 pont</span>
+      </div>
+
+      <div class="question-box">
+        <div id="q-text">Feladat betöltése...</div>
+        <div class="given-grid" id="q-givens"></div>
+      </div>
+
+      <div class="form-row">
+        <label for="formula-select">1. Válaszd ki a számításhoz szükséges helyes képletet:</label>
+        <select id="formula-select">
+          <option value="">-- Válassz képletet --</option>
+          <option value="U=I*R">U = I · R</option>
+          <option value="I=U/R">I = U / R</option>
+          <option value="R=U/I">R = U / I</option>
+          <option value="R=I/U">R = I / U</option>
+          <option value="I=R/U">I = R / U</option>
+          <option value="U=R/I">U = R / I</option>
+          <option value="U=I/R">U = I / R</option>
+          <option value="I=U*R">I = U · R</option>
+          <option value="R=U*I">R = U · I</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label for="answer-input" id="answer-label">2. Írd be a kiszámolt értéket:</label>
+        <div class="input-unit-wrap">
+          <input type="text" id="answer-input" placeholder="Pl. 12 vagy 0,5" autocomplete="off" />
+          <span class="unit-badge" id="answer-unit">V</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-check" id="btn-check">Ellenőrzés</button>
+        <button class="btn btn-next" id="btn-next">Következő feladat ➔</button>
+      </div>
+
+      <div class="feedback-box" id="feedback-box"></div>
+    </div>
+
+    <div class="submit-panel" id="submit-panel">
+      <div>
+        <strong>Befejezted a gyakorlást?</strong><br />
+        <span style="font-size:0.9rem;color:#475569;">Ha végeztél, kattints a gombra az eredményed rögzítéséhez!</span>
+      </div>
+      <button class="btn btn-submit" id="btn-submit">Eredmények beküldése a naplóba</button>
+    </div>
+  </div>
+  <script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyC4ypKsFziwbyOQ87Sb-1PrrIZcvLf1_xQ",
+	databaseURL: "https://fizikadomino-default-rtdb.europe-west1.firebasedatabase.app",
+    authDomain: "https://firebasedatabase.app",
+    
+    projectId: "fizikadomino",
+    storageBucket: "fizikadomino.firebasestorage.app",
+    messagingSenderId: "272119065201",
+    appId: "1:272119065201:web:c6bdc223fd9a61394f49d0",
+    measurementId: "G-6PNNLQV1GH"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const adatbazis = firebase.database();
+
+  const FELADAT_ID = "fizika_ohm_torvenye";
+  const FELADAT_NEVE = "Ohm törvénye - számolás";
+  const NAPI_MAX_FELADAT = 2;
+  const REJTETT_MAX_PONT = 15;
+
+  let diakNeve = "";
+  let gepAzonosito = "";
+  let marMentve = false;
+  let napiKorlatZarolva = false;
+
+  let feladatSorszam = 0;
+  let megoldottDb = 0;
+  let elertPont = 0;
+  let aktualisFeladat = null;
+  let aktualisEllenorizve = false;
+
+  function getNapiKorlatMappaNev() {
+    const ma = new Date();
+    const ev = ma.getFullYear();
+    const ho = String(ma.getMonth() + 1).padStart(2, "0");
+    const nap = String(ma.getDate()).padStart(2, "0");
+    return "Napi korlát " + ev + "-" + ho + "-" + nap;
+  }
+
+  function takaritsRegiNapiKorlatMappakat() {
+    const maiMappa = getNapiKorlatMappaNev();
+    adatbazis.ref().once("value")
+      .then(function(snapshot) {
+        if (!snapshot.exists()) return;
+        snapshot.forEach(function(child) {
+          const kulcs = child.key || "";
+          if (kulcs.indexOf("Napi korlát ") === 0 && kulcs !== maiMappa) {
+            adatbazis.ref(kulcs).remove().catch(function(e) {
+              console.warn("Régi napi korlát mappa törlése sikertelen:", kulcs, e);
+            });
+          }
+        });
+      })
+      .catch(function(err) {
+        console.warn("Takarítási ellenőrzés hiba:", err);
+      });
+  }
+
+  function szamolNapiBeadasokat(snapshot, nev, gepId) {
+    let darab = 0;
+    if (!snapshot.exists()) return darab;
+    const tisztaNev = nev.trim().toLowerCase();
+    snapshot.forEach(function(child) {
+      const adat = child.val() || {};
+      const bejegyzesNev = String(adat.nev || "").trim().toLowerCase();
+      const bejegyzesGep = String(adat.gep_id || "");
+      if ((tisztaNev && bejegyzesNev === tisztaNev) || (gepId && bejegyzesGep === gepId)) {
+        darab++;
+      }
+    });
+    return darab;
+  }
+
+  function generalGepAzonosito() {
+    let tarolt = "";
+    try { tarolt = localStorage.getItem("fizika_gep_id") || ""; } catch (e) {}
+
+    const nyersAdatok = [
+      navigator.userAgent,
+      navigator.language,
+      screen.width + "x" + screen.height + "x" + screen.colorDepth,
+      new Date().getTimezoneOffset(),
+      navigator.hardwareConcurrency || "",
+      navigator.platform || ""
+    ].join("|");
+
+    let hash = 0;
+    for (let i = 0; i < nyersAdatok.length; i++) {
+      hash = ((hash << 5) - hash) + nyersAdatok.charCodeAt(i);
+      hash |= 0;
+    }
+    const hardverId = "HW" + Math.abs(hash).toString(36).toUpperCase();
+
+    if (!tarolt) {
+      tarolt = hardverId;
+      try { localStorage.setItem("fizika_gep_id", tarolt); } catch (e) {}
+    }
+    return hardverId;
+  }
+
+  function ervenyesMagyarNev(nev) {
+    const tiszta = nev.trim().replace(/\s+/g, " ");
+    const tiltott = ["teszt", "valaki", "senki", "nev", "név", "nevtelen", "névtelen", "proba", "próba", "asd", "qwe", "xyz", "aaa", "bbb", "diak", "diák", "tanulo", "tanuló"];
+    const szavak = tiszta.split(" ");
+    if (szavak.length < 2) return false;
+
+    const nevMinta = /^[A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű-]{2,}$/;
+    for (let i = 0; i < szavak.length; i++) {
+      const szo = szavak[i];
+      if (!nevMinta.test(szo)) return false;
+      if (tiltott.indexOf(szo.toLowerCase()) !== -1) return false;
+      if (/(.)\1\1/i.test(szo)) return false;
+    }
+    return true;
+  }
+
+  function zarolNapiKorlatMiatt(napiDarab) {
+    napiKorlatZarolva = true;
+    marMentve = true;
+    const container = document.getElementById("main-container");
+    if (container) {
+      container.innerHTML =
+        '<div class="task-card" style="border: 2px solid #cc0000; background: #fef2f2; text-align: center; padding: 30px;">' +
+        '<h2 style="color: #cc0000; margin-top: 0;">⛔ Napi korlát elérve!</h2>' +
+        '<p style="font-size: 1.05rem;">Ma már beküldtél <strong>' + napiDarab + ' feladatlapot</strong> (a napi maximum ' + NAPI_MAX_FELADAT + ' db).</p>' +
+        '<p>A megoldások megtekintése és a további gyakorlás mára le van tiltva. Kérlek, folytasd holnap!</p>' +
+        '</div>';
+    }
+  }
+
+  window.addEventListener("load", function() {
+    gepAzonosito = generalGepAzonosito();
+    takaritsRegiNapiKorlatMappakat();
+    const napiMappa = getNapiKorlatMappaNev();
+
+    adatbazis.ref(napiMappa).once("value")
+      .then(function(snapshot) {
+        const napiDarab = szamolNapiBeadasokat(snapshot, "", gepAzonosito);
+        if (napiDarab >= NAPI_MAX_FELADAT) {
+          zarolNapiKorlatMiatt(napiDarab);
+          return;
+        }
+        ujFeladat();
+        kerjNevet();
+      })
+      .catch(function(err) {
+        console.error("Firebase ellenőrzési hiba:", err);
+        ujFeladat();
+        kerjNevet();
+      });
+  });
+
+  function kerjNevet() {
+    let helyiZart = false;
+    try {
+      if (localStorage.getItem("bekuldve_" + FELADAT_ID) === "1") helyiZart = true;
+    } catch (e) {}
+
+    let beirtNev = prompt("Kérlek, add meg a teljes nevedet (Vezetéknév Keresztnév, nagy kezdőbetűkkel):");
+    if (beirtNev === null || !ervenyesMagyarNev(beirtNev)) {
+      alert("Hibás névformátum!\n\nKérlek, a valódi teljes nevedet add meg (legalább két szó, nagy kezdőbetűvel, pl. Kiss János). Üres mező, becenevek és rövidítések nem elfogadottak!");
+      kerjNevet();
+      return;
+    }
+
+    diakNeve = beirtNev.trim().replace(/\s+/g, " ");
+    document.getElementById("hdr-student").textContent = diakNeve;
+
+    const ellenorzoKulcs = (diakNeve + "_" + FELADAT_ID).toLowerCase();
+    const gepKulcs = (gepAzonosito + "_" + FELADAT_ID).toLowerCase();
+    const napiMappa = getNapiKorlatMappaNev();
+
+    Promise.all([
+      adatbazis.ref("Szorgalmi").orderByChild("nev_feladat").equalTo(ellenorzoKulcs).once("value"),
+      adatbazis.ref("Szorgalmi").orderByChild("gep_feladat").equalTo(gepKulcs).once("value"),
+      adatbazis.ref(napiMappa).once("value")
+    ])
+      .then(function(eredmenyek) {
+        const napiDarab = szamolNapiBeadasokat(eredmenyek[2], diakNeve, gepAzonosito);
+
+        if (napiDarab >= NAPI_MAX_FELADAT) {
+          zarolNapiKorlatMiatt(napiDarab);
+          return;
+        }
+
+        if (helyiZart || eredmenyek[0].exists() || eredmenyek[1].exists()) {
+          alert("Figyelem! Ezt a témakört ezzel a névvel vagy erről a laptopról már korábban beküldték! Gyakorolni szabad, de új pontszámot nem rögzítek a naplóba.");
+          marMentve = true;
+          document.getElementById("btn-submit").disabled = true;
+          document.getElementById("btn-submit").textContent = "Már beküldve (csak gyakorlás)";
+          try { localStorage.setItem("bekuldve_" + FELADAT_ID, "1"); } catch (e) {}
+        } else {
+          marMentve = false;
+        }
+        megjelenitSzabalyzatot();
+      })
+      .catch(function(err) {
+        console.error("Firebase ellenőrzési hiba:", err);
+        megjelenitSzabalyzatot();
+      });
+  }
+  function megjelenitSzabalyzatot() {
+    if (napiKorlatZarolva) return;
+    const overlay = document.createElement("div");
+    overlay.id = "szabalyzat-modal-overlay";
+    overlay.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:99999;display:flex;justify-content:center;align-items:center;";
+    overlay.innerHTML =
+      '<div style="background:#fff;border-top:6px solid #cc0000;width:90%;max-width:500px;padding:25px;border-radius:8px;box-shadow:0 10px 25px rgba(0,0,0,0.3);">' +
+      '<h3 style="color:#cc0000;margin-top:0;text-align:center;">⚠️ Fontos szabályok a kitöltéshez!</h3>' +
+      '<p>Mielőtt hozzáfognál a feladatokhoz, kérlek olvasd el figyelmesen a szabályokat:</p>' +
+      '<ul style="padding-left:20px;line-height:1.6;">' +
+      '<li>Minden feladatnál először válaszd ki a legördülő menüből a <strong>helyes képletet</strong>, majd írd be a kiszámolt értéket!</li>' +
+      '<li>Csak akkor kapsz <strong>1 pontot</strong>, ha a képlet és a végeredmény is helyes.</li>' +
+      '<li>Ha befejezted a számolást, kattints az <strong>Eredmények beküldése a naplóba</strong> gombra!</li>' +
+      '<li>Egy napon legfeljebb <strong>' + NAPI_MAX_FELADAT + ' feladatlapot</strong> lehet beküldeni!</li>' +
+      '</ul>' +
+      '<div style="text-align:center;margin-top:20px;">' +
+      '<button id="btn-accept-rules" style="background:#cc0000;color:#fff;border:none;padding:12px 25px;font-size:15px;font-weight:bold;border-radius:5px;cursor:pointer;">Értettem, kezdem a feladatot!</button>' +
+      '</div></div>';
+    document.body.appendChild(overlay);
+    document.getElementById("btn-accept-rules").onclick = function() {
+      overlay.remove();
+    };
+  }
+
+  function formazSzam(szam) {
+    return String(Math.round(szam * 100) / 100).replace(".", ",");
+  }
+
+  function ujFeladat() {
+    feladatSorszam++;
+    aktualisEllenorizve = false;
+
+    const tipusok = ["U", "I", "R"];
+    const keresett = tipusok[Math.floor(Math.random() * tipusok.length)];
+
+    // Tiszta, 8. osztályos számok generálása (U = I * R alapján)
+    const aramErtekek = [0.2, 0.25, 0.4, 0.5, 0.8, 1, 1.2, 1.5, 2, 2.5, 3, 4, 5];
+    const ellenallasErtekek = new Array(2, 4, 5, 6, 8, 10, 12, 15, 20, 24, 25, 30, 40, 50, 60, 80, 100);
+
+    const I = aramErtekek[Math.floor(Math.random() * aramErtekek.length)];
+    const R = ellenallasErtekek[Math.floor(Math.random() * ellenallasErtekek.length)];
+    const U = Math.round(I * R * 100) / 100;
+
+    const szituaciok = [
+      "Egy zsebizzót áramforrásra kapcsolunk.",
+      "Egy fogyasztón elektromos áram folyik keresztül.",
+      "Egy elektromos fűtőszálat feszültség alá helyezünk.",
+      "Egy vezetőszál két vége közé áramforrást kötünk.",
+      "Egy laboratóriumi ellenállást mérünk áramkörben.",
+      "Egy játékautó kis villanymotorját működtetjük."
+    ];
+    const alapSzoveg = szituaciok[Math.floor(Math.random() * szituaciok.length)];
+
+    let kerdesSzoveg = "";
+    let givensHtml = "";
+    let helyesKeplet = "";
+    let helyesKepletSzoveg = "";
+    let helyesErtek = 0;
+    let mertekegyseg = "";
+    let kerdesCimke = "";
+
+    if (keresett === "U") {
+      kerdesSzoveg = alapSzoveg + " Mekkora a fogyasztóra kapcsolt <strong>feszültség (U)</strong>, ha az alábbi adatokat ismerjük?";
+      givensHtml =
+        '<div class="given-pill">I = ' + formazSzam(I) + ' A</div>' +
+        '<div class="given-pill">R = ' + formazSzam(R) + ' Ω</div>' +
+        '<div class="given-pill target">U = ? V</div>';
+      helyesKeplet = "U=I*R";
+      helyesKepletSzoveg = "U = I · R";
+      helyesErtek = U;
+      mertekegyseg = "V";
+      kerdesCimke = "2. Írd be a kiszámolt feszültség (U) értékét:";
+    } else if (keresett === "I") {
+      kerdesSzoveg = alapSzoveg + " Mekkora <strong>áramerősség (I)</strong> folyik át rajta, ha az alábbi adatokat ismerjük?";
+      givensHtml =
+        '<div class="given-pill">U = ' + formazSzam(U) + ' V</div>' +
+        '<div class="given-pill">R = ' + formazSzam(R) + ' Ω</div>' +
+        '<div class="given-pill target">I = ? A</div>';
+      helyesKeplet = "I=U/R";
+      helyesKepletSzoveg = "I = U / R";
+      helyesErtek = I;
+      mertekegyseg = "A";
+      kerdesCimke = "2. Írd be a kiszámolt áramerősség (I) értékét:";
+    } else {
+      kerdesSzoveg = alapSzoveg + " Mekkora a fogyasztó <strong>ellenállása (R)</strong>, ha az alábbi adatokat ismerjük?";
+      givensHtml =
+        '<div class="given-pill">U = ' + formazSzam(U) + ' V</div>' +
+        '<div class="given-pill">I = ' + formazSzam(I) + ' A</div>' +
+        '<div class="given-pill target">R = ? Ω</div>';
+      helyesKeplet = "R=U/I";
+      helyesKepletSzoveg = "R = U / I";
+      helyesErtek = R;
+      mertekegyseg = "Ω";
+      kerdesCimke = "2. Írd be a kiszámolt ellenállás (R) értékét:";
+    }
+
+    aktualisFeladat = {
+      keresett: keresett,
+      helyesKeplet: helyesKeplet,
+      helyesKepletSzoveg: helyesKepletSzoveg,
+      helyesErtek: helyesErtek,
+      mertekegyseg: mertekegyseg
+    };
+
+    document.getElementById("q-title").textContent = feladatSorszam + ". feladat";
+    document.getElementById("q-text").innerHTML = kerdesSzoveg;
+    document.getElementById("q-givens").innerHTML = givensHtml;
+    document.getElementById("answer-label").textContent = kerdesCimke;
+    document.getElementById("answer-unit").textContent = mertekegyseg;
+
+    const sel = document.getElementById("formula-select");
+    sel.value = "";
+    sel.disabled = false;
+
+    const inp = document.getElementById("answer-input");
+    inp.value = "";
+    inp.disabled = false;
+
+    document.getElementById("btn-check").disabled = false;
+    document.getElementById("btn-next").style.display = "none";
+
+    const fb = document.getElementById("feedback-box");
+    fb.style.display = "none";
+    fb.className = "feedback-box";
+    fb.innerHTML = "";
+  }
+
+  function frissitFejlecet() {
+    document.getElementById("hdr-solved").textContent = megoldottDb + " db";
+    document.getElementById("hdr-score").textContent = elertPont + " pont";
+  }
+
+  document.getElementById("btn-check").onclick = function() {
+    if (aktualisEllenorizve || !aktualisFeladat) return;
+
+    const valasztottKeplet = document.getElementById("formula-select").value;
+    const nyersValasz = document.getElementById("answer-input").value.trim().replace(",", ".");
+
+    if (!valasztottKeplet) {
+      alert("Kérlek, előbb válassz ki egy képletet a legördülő menüből!");
+      return;
+    }
+    if (nyersValasz === "" || isNaN(Number(nyersValasz))) {
+      alert("Kérlek, írj be egy érvényes számot a végeredményhez!");
+      return;
+    }
+
+    const beirtSzam = Number(nyersValasz);
+    const kepletJo = (valasztottKeplet === aktualisFeladat.helyesKeplet);
+    const szamJo = Math.abs(beirtSzam - aktualisFeladat.helyesErtek) < 0.015;
+
+    aktualisEllenorizve = true;
+    megoldottDb++;
+
+    document.getElementById("formula-select").disabled = true;
+    document.getElementById("answer-input").disabled = true;
+    document.getElementById("btn-check").disabled = true;
+    document.getElementById("btn-next").style.display = "inline-block";
+
+    const fb = document.getElementById("feedback-box");
+    fb.style.display = "block";
+
+    if (kepletJo && szamJo) {
+      elertPont++;
+      fb.className = "feedback-box ok";
+      fb.innerHTML = "✅ Helyes megoldás! (+1 pont) – Képlet: <strong>" + aktualisFeladat.helyesKepletSzoveg + "</strong>, eredmény: <strong>" + formazSzam(aktualisFeladat.helyesErtek) + " " + aktualisFeladat.mertekegyseg + "</strong>.";
+    } else {
+      fb.className = "feedback-box err";
+      let hibaOk = [];
+      if (!kepletJo) hibaOk.push("a választott képlet nem megfelelő");
+      if (!szamJo) hibaOk.push("a kiszámolt érték hibás");
+      fb.innerHTML = "❌ Sajnos most nem járt pont (" + hibaOk.join(", ") + ").<br>A helyes képlet: <strong>" + aktualisFeladat.helyesKepletSzoveg + "</strong>, a helyes eredmény: <strong>" + formazSzam(aktualisFeladat.helyesErtek) + " " + aktualisFeladat.mertekegyseg + "</strong>.";
+    }
+
+    frissitFejlecet();
+  };
+
+  document.getElementById("btn-next").onclick = function() {
+    ujFeladat();
+  };
+
+  document.getElementById("btn-submit").onclick = function() {
+    if (marMentve || napiKorlatZarolva) return;
+
+    if (megoldottDb === 0) {
+      alert("Még egyetlen feladatot sem ellenőriztél le! Oldj meg legalább néhány feladatot beküldés előtt.");
+      return;
+    }
+
+    if (!confirm("Biztosan befejezed a gyakorlást és beküldöd az eredményedet (" + elertPont + " pont) a tanári naplóba?\n\nBeküldés után ebből a témakörből ma már nem rögzíthetsz újabb eredményt.")) {
+      return;
+    }
+
+    if (!diakNeve || !ervenyesMagyarNev(diakNeve)) {
+      kerjNevet();
+      if (!diakNeve || !ervenyesMagyarNev(diakNeve)) return;
+    }
+
+    // Rejtett felső korlát alkalmazása: legfeljebb 15 pont küldhető be
+    const bekuldendoPont = Math.min(elertPont, REJTETT_MAX_PONT);
+
+    marMentve = true;
+    document.getElementById("btn-submit").disabled = true;
+
+    const napiMappa = getNapiKorlatMappaNev();
+    const idobelyegMost = new Date().toLocaleString("hu-HU");
+
+    adatbazis.ref(napiMappa).once("value")
+      .then(function(snapshot) {
+        const napiDarab = szamolNapiBeadasokat(snapshot, diakNeve, gepAzonosito);
+        if (napiDarab >= NAPI_MAX_FELADAT) {
+          zarolNapiKorlatMiatt(napiDarab);
+          return null;
+        }
+
+        const vegsoEredmeny = {
+          name: diakNeve,
+          feladat_id: FELADAT_ID,
+          nev_feladat: (diakNeve + "_" + FELADAT_ID).toLowerCase(),
+          gep_id: gepAzonosito,
+          gep_feladat: (gepAzonosito + "_" + FELADAT_ID).toLowerCase(),
+          score: bekuldendoPont,
+          max_score: REJTETT_MAX_PONT,
+          feladat: FELADAT_NEVE,
+          idobelyeg: idobelyegMost
+        };
+
+        const napiBejegyzes = {
+          nev: diakNeve,
+          gep_id: gepAzonosito,
+          feladat_id: FELADAT_ID,
+          idobelyeg: idobelyegMost
+        };
+		try { localStorage.setItem("bekuldve_" + FELADAT_ID, "1"); } catch (e) {}
+
+        return Promise.all([
+          adatbazis.ref("Szorgalmi").push(vegsoEredmeny),
+          adatbazis.ref(napiMappa).push(napiBejegyzes)
+        ]).then(function() {
+          document.getElementById("btn-submit").textContent = "Sikeresen beküldve!";
+          alert("Köszönöm! Az eredményedet (" + bekuldendoPont + " pont) sikeresen rögzítettem a naplóba.\n\nHa szeretnél, még gyakorolhatsz tovább, de újabb pontszámot már nem küldhetsz be.");
+        });
+      })
+      .catch(function(error) {
+        console.error("Firebase küldési hiba:", error);
+        marMentve = false;
+        document.getElementById("btn-submit").disabled = false;
+        alert("Hiba történt a beküldés során! Kérlek, próbáld meg újra.");
+      });
+  };
+</script>
+</body>
+</html>
